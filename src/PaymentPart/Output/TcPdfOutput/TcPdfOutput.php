@@ -99,15 +99,45 @@ final class TcPdfOutput extends AbstractOutput
      */
     private function getDocumentState(): array
     {
-        return [
-            // Fonts, colors, line style, cell padding and margins, cell height ratio, font spacing and stretching, etc.
-            'graphicVars' => $this->callTcPdfMethod('getGraphicVars'),
-            'textShadow' => $this->getTcPdfProperty('txtshadow'),
-            'strokeColor' => $this->getTcPdfProperty('strokecolor'),
+        $state = [
             'autoPageBreak' => $this->tcPdf->getAutoPageBreak(),
             'breakMargin' => $this->tcPdf->getBreakMargin(),
             'rtl' => $this->tcPdf->getRTL(),
         ];
+
+        if (!$this->hasGraphicVars()) {
+            return $state + [
+                'fontFamily' => $this->tcPdf->getFontFamily(),
+                'fontStyle' => $this->tcPdf->getFontStyle(),
+                'fontSizePt' => $this->tcPdf->getFontSizePt(),
+                'fontSpacing' => $this->tcPdf->getFontSpacing(),
+                'fontStretching' => $this->tcPdf->getFontStretching(),
+                'textShadow' => $this->tcPdf->getTextShadow(),
+                'cellPaddings' => $this->tcPdf->getCellPaddings(),
+                'cellMargins' => $this->tcPdf->getCellMargins(),
+                'cellHeightRatio' => $this->tcPdf->getCellHeightRatio(),
+                'lineWidth' => $this->tcPdf->GetLineWidth(),
+            ];
+        }
+
+        return $state + [
+            // Fonts, colors, line style, cell padding and margins, cell height ratio, font spacing and stretching, etc.
+            'graphicVars' => $this->callTcPdfMethod('getGraphicVars'),
+            'textShadow' => $this->getTcPdfProperty('txtshadow'),
+            'strokeColor' => $this->getTcPdfProperty('strokecolor'),
+        ];
+    }
+
+    /**
+     * TCPDF 6 gives access to its complete graphic state, colors and line style included.
+     * Its successor TCPDF 7 exposes the state through its public API only, which covers less.
+     */
+    private function hasGraphicVars(): bool
+    {
+        return method_exists($this->tcPdf, 'getGraphicVars')
+            && method_exists($this->tcPdf, 'setGraphicVars')
+            && property_exists($this->tcPdf, 'txtshadow')
+            && property_exists($this->tcPdf, 'strokecolor');
     }
 
     /**
@@ -145,17 +175,40 @@ final class TcPdfOutput extends AbstractOutput
     {
         $this->tcPdf->StopTransform();
 
-        $this->callTcPdfMethod('setGraphicVars', $state['graphicVars']);
-        $this->setTcPdfProperty('txtshadow', $state['textShadow']);
-        $this->setTcPdfProperty('strokecolor', $state['strokeColor']);
-
-        // Keep the current font of TCPDF in line with the restored font settings
-        if ($state['graphicVars']['FontFamily'] !== '') {
-            $this->tcPdf->SetFont(
-                $state['graphicVars']['FontFamily'],
-                $state['graphicVars']['FontStyle'],
-                $state['graphicVars']['FontSizePt']
+        if (!isset($state['graphicVars'])) {
+            if ($state['fontFamily'] !== '') {
+                $this->tcPdf->SetFont($state['fontFamily'], $state['fontStyle'], $state['fontSizePt']);
+            }
+            $this->tcPdf->setFontSpacing($state['fontSpacing']);
+            $this->tcPdf->setFontStretching($state['fontStretching']);
+            $this->tcPdf->setTextShadow($state['textShadow']);
+            $this->tcPdf->setCellPaddings(
+                $state['cellPaddings']['L'],
+                $state['cellPaddings']['T'],
+                $state['cellPaddings']['R'],
+                $state['cellPaddings']['B']
             );
+            $this->tcPdf->setCellMargins(
+                $state['cellMargins']['L'],
+                $state['cellMargins']['T'],
+                $state['cellMargins']['R'],
+                $state['cellMargins']['B']
+            );
+            $this->tcPdf->setCellHeightRatio($state['cellHeightRatio']);
+            $this->tcPdf->SetLineWidth($state['lineWidth']);
+        } else {
+            $this->callTcPdfMethod('setGraphicVars', $state['graphicVars']);
+            $this->setTcPdfProperty('txtshadow', $state['textShadow']);
+            $this->setTcPdfProperty('strokecolor', $state['strokeColor']);
+
+            // Keep the current font of TCPDF in line with the restored font settings
+            if ($state['graphicVars']['FontFamily'] !== '') {
+                $this->tcPdf->SetFont(
+                    $state['graphicVars']['FontFamily'],
+                    $state['graphicVars']['FontStyle'],
+                    $state['graphicVars']['FontSizePt']
+                );
+            }
         }
 
         $this->tcPdf->setRTL($state['rtl'], false);
