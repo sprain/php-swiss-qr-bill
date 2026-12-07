@@ -78,7 +78,7 @@ final class TcPdfOutput extends AbstractOutput
     {
         if (QrCode::FILE_FORMAT_SVG === $fileExtension && !$this->supportsSvg()) {
             throw new InvalidTcPdfImageFormat(
-                'SVG images are not supported with TCPDF 7, as it omits the Swiss cross embedded in the QR code. Use PNG instead.'
+                'SVG images are not supported with TCPDF 7, as it omits the Swiss cross embedded in the QR code. Use PNG instead. See https://github.com/tecnickcom/tc-lib-pdf/issues/342'
             );
         }
 
@@ -163,6 +163,7 @@ final class TcPdfOutput extends AbstractOutput
      * Only TCPDF 6 has getGraphicVars().
      *
      * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
      */
     private function supportsSvg(): bool
     {
