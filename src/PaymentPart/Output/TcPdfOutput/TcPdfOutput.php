@@ -3,6 +3,7 @@
 namespace Sprain\SwissQrBill\PaymentPart\Output\TcPdfOutput;
 
 use setasign\Fpdi\Tcpdf\Fpdi;
+use Sprain\SwissQrBill\Exception\InvalidTcPdfImageFormat;
 use Sprain\SwissQrBill\PaymentPart\Output\LineStyle;
 use Sprain\SwissQrBill\PaymentPart\Output\AbstractOutput;
 use Sprain\SwissQrBill\PaymentPart\Output\Element\FurtherInformation;
@@ -67,7 +68,23 @@ final class TcPdfOutput extends AbstractOutput
         private readonly float $offsetY = 0
     ) {
         parent::__construct($qrBill, $language);
-        $this->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG);
+        $this->setQrCodeImageFormat($this->supportsSvg() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG);
+    }
+
+    /**
+     * @throws InvalidTcPdfImageFormat
+     */
+    public function setQrCodeImageFormat(string $fileExtension): static
+    {
+        if (QrCode::FILE_FORMAT_SVG === $fileExtension && !$this->supportsSvg()) {
+            throw new InvalidTcPdfImageFormat(
+                'SVG images are not supported with TCPDF 7, as it omits the Swiss cross embedded in the QR code. Use PNG instead. See https://github.com/tecnickcom/tc-lib-pdf/issues/342'
+            );
+        }
+
+        $this->qrCodeImageFormat = $fileExtension;
+
+        return $this;
     }
 
     public function getPaymentPart(): ?string
@@ -99,15 +116,58 @@ final class TcPdfOutput extends AbstractOutput
      */
     private function getDocumentState(): array
     {
-        return [
-            // Fonts, colors, line style, cell padding and margins, cell height ratio, font spacing and stretching, etc.
-            'graphicVars' => $this->callTcPdfMethod('getGraphicVars'),
-            'textShadow' => $this->getTcPdfProperty('txtshadow'),
-            'strokeColor' => $this->getTcPdfProperty('strokecolor'),
+        $state = [
             'autoPageBreak' => $this->tcPdf->getAutoPageBreak(),
             'breakMargin' => $this->tcPdf->getBreakMargin(),
             'rtl' => $this->tcPdf->getRTL(),
         ];
+
+        if (!$this->hasGraphicVars()) {
+            return $state + [
+                'fontFamily' => $this->tcPdf->getFontFamily(),
+                'fontStyle' => $this->tcPdf->getFontStyle(),
+                'fontSizePt' => $this->tcPdf->getFontSizePt(),
+                'fontSpacing' => $this->tcPdf->getFontSpacing(),
+                'fontStretching' => $this->tcPdf->getFontStretching(),
+                'textShadow' => $this->tcPdf->getTextShadow(),
+                'cellPaddings' => $this->tcPdf->getCellPaddings(),
+                'cellMargins' => $this->tcPdf->getCellMargins(),
+                'cellHeightRatio' => $this->tcPdf->getCellHeightRatio(),
+                'lineWidth' => $this->tcPdf->GetLineWidth(),
+            ];
+        }
+
+        return $state + [
+            // Fonts, colors, line style, cell padding and margins, cell height ratio, font spacing and stretching, etc.
+            'graphicVars' => $this->callTcPdfMethod('getGraphicVars'),
+            'textShadow' => $this->getTcPdfProperty('txtshadow'),
+            'strokeColor' => $this->getTcPdfProperty('strokecolor'),
+        ];
+    }
+
+    /**
+     * TCPDF 6 gives access to its complete graphic state, colors and line style included.
+     * Its successor TCPDF 7 exposes the state through its public API only, which covers less.
+     */
+    private function hasGraphicVars(): bool
+    {
+        return method_exists($this->tcPdf, 'getGraphicVars')
+            && method_exists($this->tcPdf, 'setGraphicVars')
+            && property_exists($this->tcPdf, 'txtshadow')
+            && property_exists($this->tcPdf, 'strokecolor');
+    }
+
+    /**
+     * TCPDF 6 renders the SVG of the QR code completely. TCPDF 7 omits images embedded in an SVG
+     * which is passed as a string, and with it the Swiss cross in the centre of the QR code.
+     * Only TCPDF 6 has getGraphicVars().
+     *
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
+     */
+    private function supportsSvg(): bool
+    {
+        return method_exists($this->tcPdf, 'getGraphicVars');
     }
 
     /**
@@ -145,17 +205,40 @@ final class TcPdfOutput extends AbstractOutput
     {
         $this->tcPdf->StopTransform();
 
-        $this->callTcPdfMethod('setGraphicVars', $state['graphicVars']);
-        $this->setTcPdfProperty('txtshadow', $state['textShadow']);
-        $this->setTcPdfProperty('strokecolor', $state['strokeColor']);
-
-        // Keep the current font of TCPDF in line with the restored font settings
-        if ($state['graphicVars']['FontFamily'] !== '') {
-            $this->tcPdf->SetFont(
-                $state['graphicVars']['FontFamily'],
-                $state['graphicVars']['FontStyle'],
-                $state['graphicVars']['FontSizePt']
+        if (!isset($state['graphicVars'])) {
+            if ($state['fontFamily'] !== '') {
+                $this->tcPdf->SetFont($state['fontFamily'], $state['fontStyle'], $state['fontSizePt']);
+            }
+            $this->tcPdf->setFontSpacing($state['fontSpacing']);
+            $this->tcPdf->setFontStretching($state['fontStretching']);
+            $this->tcPdf->setTextShadow($state['textShadow']);
+            $this->tcPdf->setCellPaddings(
+                $state['cellPaddings']['L'],
+                $state['cellPaddings']['T'],
+                $state['cellPaddings']['R'],
+                $state['cellPaddings']['B']
             );
+            $this->tcPdf->setCellMargins(
+                $state['cellMargins']['L'],
+                $state['cellMargins']['T'],
+                $state['cellMargins']['R'],
+                $state['cellMargins']['B']
+            );
+            $this->tcPdf->setCellHeightRatio($state['cellHeightRatio']);
+            $this->tcPdf->SetLineWidth($state['lineWidth']);
+        } else {
+            $this->callTcPdfMethod('setGraphicVars', $state['graphicVars']);
+            $this->setTcPdfProperty('txtshadow', $state['textShadow']);
+            $this->setTcPdfProperty('strokecolor', $state['strokeColor']);
+
+            // Keep the current font of TCPDF in line with the restored font settings
+            if ($state['graphicVars']['FontFamily'] !== '') {
+                $this->tcPdf->SetFont(
+                    $state['graphicVars']['FontFamily'],
+                    $state['graphicVars']['FontStyle'],
+                    $state['graphicVars']['FontSizePt']
+                );
+            }
         }
 
         $this->tcPdf->setRTL($state['rtl'], false);

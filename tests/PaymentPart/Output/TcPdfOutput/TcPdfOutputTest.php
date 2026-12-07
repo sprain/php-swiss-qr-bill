@@ -4,6 +4,7 @@ namespace Sprain\Tests\SwissQrBill\PaymentPart\Output\TcPdfOutput;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Sprain\SwissQrBill\Exception\InvalidTcPdfImageFormat;
 use Sprain\Tests\SwissQrBill\QrBillTestDataRepository;
 use Sprain\SwissQrBill\PaymentPart\Output\DisplayOptions;
 use Sprain\SwissQrBill\PaymentPart\Output\TcPdfOutput\TcPdfOutput;
@@ -14,10 +15,13 @@ use Sprain\Tests\SwissQrBill\TraitValidQrBillsProvider;
 final class TcPdfOutputTest extends TestCase
 {
     use TraitValidQrBillsProvider;
+    use TraitTcPdfVersion;
 
     #[DataProvider('validQrBillsProvider')]
     public function testValidQrBills(string $name, QrBill $qrBill): void
     {
+        $this->skipUnlessTcPdf6();
+
         $variations = [
             [
                 'layout' => (new DisplayOptions())->setPrintable(false),
@@ -85,6 +89,8 @@ final class TcPdfOutputTest extends TestCase
 
     public function testUtf8SpecialChars(): void
     {
+        $this->skipUnlessTcPdf6();
+
         $file = __DIR__ . '/../../../TestData/TcPdfOutput/qr-utf8.svg.pdf';
 
         $qrBill = (new QrBillTestDataRepository())->createQrBill([
@@ -122,6 +128,8 @@ final class TcPdfOutputTest extends TestCase
      */
     public function testOutputIsIndependentOfDocumentState(): void
     {
+        $this->skipUnlessTcPdf6();
+
         $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
         $layout = (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true);
 
@@ -150,6 +158,62 @@ final class TcPdfOutputTest extends TestCase
 
         $this->assertSame($expectedContent, $content);
         $this->assertSame($stateBefore, $this->getTcPdfState($tcPdf));
+    }
+
+    /**
+     * Runs with TCPDF 6 and TCPDF 7.
+     *
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     */
+    public function testDocumentStateIsRestored(): void
+    {
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
+
+        $tcPdf = $this->instantiateTcPdf();
+        $tcPdf->SetFont('courier', 'B', 20);
+        $tcPdf->SetLineWidth(1.5);
+        $tcPdf->setCellHeightRatio(2);
+        $tcPdf->setCellPaddings(5, 4, 3, 2);
+        $tcPdf->setCellMargins(1, 2, 3, 4);
+        $tcPdf->setFontSpacing(1);
+        $tcPdf->setFontStretching(150);
+        $tcPdf->setTextShadow(['enabled' => true, 'depth_w' => 1, 'depth_h' => 1, 'color' => [255, 0, 0], 'opacity' => 0.5, 'blend_mode' => 'Normal']);
+        $tcPdf->setRTL(true, false);
+        $tcPdf->SetAutoPageBreak(true, 30);
+        $stateBefore = $this->getPublicTcPdfState($tcPdf);
+
+        (new TcPdfOutput($qrBill, 'en', $tcPdf))
+            ->setDisplayOptions((new DisplayOptions())->setPrintable(false)->setDisplayScissors(true))
+            ->getPaymentPart();
+
+        $this->assertSame($stateBefore, $this->getPublicTcPdfState($tcPdf));
+        $this->assertNotNull($this->getActualPdfContents($tcPdf->Output('', 'S')));
+    }
+
+    /**
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     */
+    public function testDefaultQrCodeImageFormat(): void
+    {
+        $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
+
+        $this->assertSame(
+            $this->isTcPdf6() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG,
+            $output->getQrCodeImageFormat()
+        );
+    }
+
+    /**
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     */
+    public function testSvgIsNotSupportedWithTcPdf7(): void
+    {
+        $this->skipUnlessTcPdf7();
+
+        $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
+
+        $this->expectException(InvalidTcPdfImageFormat::class);
+        $output->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG);
     }
 
     private function instantiateTcPdf(): \TCPDF
@@ -193,6 +257,25 @@ final class TcPdfOutputTest extends TestCase
             'textShadow' => $this->txtshadow,
             'rtl' => $this->rtl,
         ], $tcPdf, $tcPdf::class)();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getPublicTcPdfState(\TCPDF $tcPdf): array
+    {
+        return [
+            'font' => [$tcPdf->getFontFamily(), $tcPdf->getFontStyle(), $tcPdf->getFontSizePt()],
+            'lineWidth' => $tcPdf->GetLineWidth(),
+            'cellHeightRatio' => $tcPdf->getCellHeightRatio(),
+            'cellPaddings' => $tcPdf->getCellPaddings(),
+            'cellMargins' => $tcPdf->getCellMargins(),
+            'fontSpacing' => $tcPdf->getFontSpacing(),
+            'fontStretching' => $tcPdf->getFontStretching(),
+            'textShadow' => $tcPdf->getTextShadow(),
+            'rtl' => $tcPdf->getRTL(),
+            'autoPageBreak' => [$tcPdf->getAutoPageBreak(), $tcPdf->getBreakMargin()],
+        ];
     }
 
     private function getActualPdfContents(string $fileContents): ?string

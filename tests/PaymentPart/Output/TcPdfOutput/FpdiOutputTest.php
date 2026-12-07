@@ -14,10 +14,13 @@ use Sprain\Tests\SwissQrBill\TraitValidQrBillsProvider;
 final class FpdiOutputTest extends TestCase
 {
     use TraitValidQrBillsProvider;
+    use TraitTcPdfVersion;
 
     #[DataProvider('validQrBillsProvider')]
     public function testValidQrBills(string $name, QrBill $qrBill): void
     {
+        $this->skipUnlessTcPdf6();
+
         $variations = [
             [
                 'layout' => (new DisplayOptions())->setPrintable(false),

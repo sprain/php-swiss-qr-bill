@@ -47,6 +47,32 @@ jobs:
       - name: Execute tests in hardened environment
         run: php -d allow_url_fopen=0 -d memory_limit=256M -d register_globals=0 vendor/bin/phpunit
 
+  run_tests_tcpdf_7:
+    runs-on: ubuntu-latest
+    name: PHP Tests 8.5 - TCPDF 7
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, curl, libxml, mbstring, zip, gd
+          tools: composer
+          coverage: none
+
+      - name: Install dependencies
+        run: composer require --dev "tecnickcom/tcpdf:^7.0" --update-with-all-dependencies --prefer-dist --no-progress
+
+      # TCPDF 7 ships without font definitions
+      - name: Build fonts
+        run: php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php
+
+      - name: Execute tests
+        run: vendor/bin/phpunit
+
   code_checks:
     runs-on: ubuntu-latest
     name: Static code analysis
