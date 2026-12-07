@@ -4,6 +4,7 @@ namespace Sprain\Tests\SwissQrBill\PaymentPart\Output\TcPdfOutput;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Sprain\SwissQrBill\Exception\InvalidTcPdfImageFormat;
 use Sprain\Tests\SwissQrBill\QrBillTestDataRepository;
 use Sprain\SwissQrBill\PaymentPart\Output\DisplayOptions;
 use Sprain\SwissQrBill\PaymentPart\Output\TcPdfOutput\TcPdfOutput;
@@ -187,6 +188,32 @@ final class TcPdfOutputTest extends TestCase
 
         $this->assertSame($stateBefore, $this->getPublicTcPdfState($tcPdf));
         $this->assertNotNull($this->getActualPdfContents($tcPdf->Output('', 'S')));
+    }
+
+    /**
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     */
+    public function testDefaultQrCodeImageFormat(): void
+    {
+        $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
+
+        $this->assertSame(
+            $this->isTcPdf6() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG,
+            $output->getQrCodeImageFormat()
+        );
+    }
+
+    /**
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     */
+    public function testSvgIsNotSupportedWithTcPdf7(): void
+    {
+        $this->skipUnlessTcPdf7();
+
+        $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
+
+        $this->expectException(InvalidTcPdfImageFormat::class);
+        $output->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG);
     }
 
     private function instantiateTcPdf(): \TCPDF

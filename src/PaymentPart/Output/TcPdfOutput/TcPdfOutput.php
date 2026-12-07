@@ -3,6 +3,7 @@
 namespace Sprain\SwissQrBill\PaymentPart\Output\TcPdfOutput;
 
 use setasign\Fpdi\Tcpdf\Fpdi;
+use Sprain\SwissQrBill\Exception\InvalidTcPdfImageFormat;
 use Sprain\SwissQrBill\PaymentPart\Output\LineStyle;
 use Sprain\SwissQrBill\PaymentPart\Output\AbstractOutput;
 use Sprain\SwissQrBill\PaymentPart\Output\Element\FurtherInformation;
@@ -67,7 +68,23 @@ final class TcPdfOutput extends AbstractOutput
         private readonly float $offsetY = 0
     ) {
         parent::__construct($qrBill, $language);
-        $this->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG);
+        $this->setQrCodeImageFormat($this->supportsSvg() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG);
+    }
+
+    /**
+     * @throws InvalidTcPdfImageFormat
+     */
+    public function setQrCodeImageFormat(string $fileExtension): static
+    {
+        if (QrCode::FILE_FORMAT_SVG === $fileExtension && !$this->supportsSvg()) {
+            throw new InvalidTcPdfImageFormat(
+                'SVG images are not supported with TCPDF 7, as it omits the Swiss cross embedded in the QR code. Use PNG instead.'
+            );
+        }
+
+        $this->qrCodeImageFormat = $fileExtension;
+
+        return $this;
     }
 
     public function getPaymentPart(): ?string
@@ -138,6 +155,18 @@ final class TcPdfOutput extends AbstractOutput
             && method_exists($this->tcPdf, 'setGraphicVars')
             && property_exists($this->tcPdf, 'txtshadow')
             && property_exists($this->tcPdf, 'strokecolor');
+    }
+
+    /**
+     * TCPDF 6 renders the SVG of the QR code completely. TCPDF 7 omits images embedded in an SVG
+     * which is passed as a string, and with it the Swiss cross in the centre of the QR code.
+     * Only TCPDF 6 has getGraphicVars().
+     *
+     * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
+     */
+    private function supportsSvg(): bool
+    {
+        return method_exists($this->tcPdf, 'getGraphicVars');
     }
 
     /**

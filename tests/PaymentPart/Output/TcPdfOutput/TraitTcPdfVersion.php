@@ -10,8 +10,20 @@ trait TraitTcPdfVersion
      */
     private function skipUnlessTcPdf6(): void
     {
-        if (!method_exists(\TCPDF::class, 'getGraphicVars')) {
+        if (!$this->isTcPdf6()) {
             $this->markTestSkipped('Requires TCPDF 6');
         }
+    }
+
+    private function skipUnlessTcPdf7(): void
+    {
+        if ($this->isTcPdf6()) {
+            $this->markTestSkipped('Requires TCPDF 7');
+        }
+    }
+
+    private function isTcPdf6(): bool
+    {
+        return method_exists(\TCPDF::class, 'getGraphicVars');
     }
 }
