@@ -85,6 +85,37 @@ final class FpdfOutputTest extends TestCase
         }
     }
 
+    public function testOffset(): void
+    {
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
+
+        $variations = [
+            'scissors' => (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true),
+            'scissorsdown' => (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true)->setPositionScissorsAtBottom(true),
+            'textarrows' => (new DisplayOptions())->setPrintable(false)->setDisplayTextDownArrows(true),
+        ];
+
+        foreach ($variations as $suffix => $layout) {
+            $file = __DIR__ . '/../../../TestData/FpdfOutput/qr-full-set.offset.' . $suffix . '.pdf';
+
+            $fpdf = $this->instantiateFpdf();
+            $fpdf->AddPage();
+
+            (new FpdfOutput($qrBill, 'en', $fpdf, 10, -20))
+                ->setDisplayOptions($layout)
+                ->getPaymentPart();
+
+            if ($this->regenerateReferenceFiles) {
+                $fpdf->Output($file, 'F');
+            }
+
+            $contents = $this->getActualPdfContents($fpdf->Output($file, 'S'));
+
+            $this->assertNotNull($contents);
+            $this->assertSame($this->getActualPdfContents(file_get_contents($file)), $contents);
+        }
+    }
+
     public function testItThrowsMissingTraitException(): void
     {
         $this->expectException(MissingTraitException::class);

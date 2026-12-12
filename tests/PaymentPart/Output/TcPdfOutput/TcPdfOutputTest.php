@@ -87,6 +87,42 @@ final class TcPdfOutputTest extends TestCase
         }
     }
 
+    public function testOffset(): void
+    {
+        $this->skipUnlessTcPdf6();
+
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
+
+        $variations = [
+            'scissors' => (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true),
+            'scissorsdown' => (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true)->setPositionScissorsAtBottom(true),
+            'textarrows' => (new DisplayOptions())->setPrintable(false)->setDisplayTextDownArrows(true),
+        ];
+
+        foreach ($variations as $suffix => $layout) {
+            $file = __DIR__ . '/../../../TestData/TcPdfOutput/qr-full-set.offset.' . $suffix . '.svg.pdf';
+
+            $tcPdf = new \TCPDF('P', 'mm', 'A4', true, 'ISO-8859-1');
+            $tcPdf->setPrintHeader(false);
+            $tcPdf->setPrintFooter(false);
+            $tcPdf->AddPage();
+
+            (new TcPdfOutput($qrBill, 'en', $tcPdf, 10, -20))
+                ->setDisplayOptions($layout)
+                ->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG)
+                ->getPaymentPart();
+
+            if ($this->regenerateReferenceFiles) {
+                $tcPdf->Output($file, 'F');
+            }
+
+            $contents = $this->getActualPdfContents($tcPdf->Output($file, 'S'));
+
+            $this->assertNotNull($contents);
+            $this->assertSame($this->getActualPdfContents(file_get_contents($file)), $contents);
+        }
+    }
+
     public function testUtf8SpecialChars(): void
     {
         $this->skipUnlessTcPdf6();
