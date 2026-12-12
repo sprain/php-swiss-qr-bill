@@ -78,12 +78,22 @@ final class MpdfOutputTest extends TestCase
 
     public function testOffset(): void
     {
-        $mpdf = $this->instantiateMpdf();
-        (new MpdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $mpdf, 10, -20))
-            ->setDisplayOptions((new DisplayOptions())->setPrintable(false)->setDisplayScissors(true)->setDisplayTextDownArrows(true))
-            ->getPaymentPart();
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
 
-        $this->assertSameAsReferenceFile($mpdf, self::TEST_DATA_DIR . 'qr-full-set.offset.pdf');
+        $variations = [
+            'scissors' => (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true),
+            'scissorsdown' => (new DisplayOptions())->setPrintable(false)->setDisplayScissors(true)->setPositionScissorsAtBottom(true),
+            'textarrows' => (new DisplayOptions())->setPrintable(false)->setDisplayTextDownArrows(true),
+        ];
+
+        foreach ($variations as $suffix => $layout) {
+            $mpdf = $this->instantiateMpdf();
+            (new MpdfOutput($qrBill, 'en', $mpdf, 10, -20))
+                ->setDisplayOptions($layout)
+                ->getPaymentPart();
+
+            $this->assertSameAsReferenceFile($mpdf, self::TEST_DATA_DIR . 'qr-full-set.offset.' . $suffix . '.pdf');
+        }
     }
 
     public function testItThrowsSvgNotSupportedException(): void

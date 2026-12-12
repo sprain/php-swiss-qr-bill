@@ -342,9 +342,9 @@ final class MpdfOutput extends AbstractOutput
         if ($layout->isDisplayText()) {
             $this->setFont('', self::FONT_SIZE_FURTHER_INFORMATION);
             $y = 189.6;
-            $this->setY($y);
+            $this->setXY(5, $y);
             $separateText = Translation::get('separate', $this->language);
-            $this->multiCell(0, 0, $separateText, self::BORDER, self::ALIGN_CENTER);
+            $this->multiCell($this->mpdf->w - 10, 0, $separateText, self::BORDER, self::ALIGN_CENTER);
 
             if ($layout->isDisplayTextDownArrows()) {
                 $textWidth = $this->mpdf->GetStringWidth($this->encodeForCurrentFont($separateText));
@@ -354,11 +354,11 @@ final class MpdfOutput extends AbstractOutput
 
                 $arrows = str_pad('', 3, self::FONT_UNICODE_CHAR_DOWN_ARROW);
 
-                $xstart = ($this->mpdf->w / 2) - ($textWidth / 2);
+                $xstart = ($this->mpdf->w / 2) + $this->offsetX - ($textWidth / 2);
                 $this->mpdf->SetXY($xstart - $arrowMargin, $y + $this->offsetY - $yoffset);
                 $this->mpdf->Cell(3, 1, $arrows, 0, 0, self::ALIGN_RIGHT);
 
-                $xstart = ($this->mpdf->w / 2) + ($textWidth / 2);
+                $xstart = ($this->mpdf->w / 2) + $this->offsetX + ($textWidth / 2);
                 $this->mpdf->SetXY($xstart, $y + $this->offsetY - $yoffset);
                 $this->mpdf->Cell(3, 1, $arrows, 0, 0, self::ALIGN_LEFT);
             }
