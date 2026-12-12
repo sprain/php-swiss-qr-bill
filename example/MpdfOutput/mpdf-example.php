@@ -16,9 +16,10 @@ $mpdf->AddPage();
 // 3. Create a full payment part for mPDF
 $output = new MpdfOutput($qrBill, 'en', $mpdf);
 
-// By default, the core font Helvetica is used, which only supports the characters of Windows-1252.
-// To support all characters, register a font allowed by the style guide (Helvetica, Arial, Frutiger or Liberation Sans)
-// with mPDF and pass its family name:
+// By default, Helvetica is used as a PDF core font: it is not embedded, but provided by the PDF viewer, and only
+// supports the characters of Windows-1252.
+// To support other characters, embed a font file instead: register a TrueType font allowed by the style guide
+// (Helvetica, Arial, Frutiger or Liberation Sans) with mPDF and pass its family name:
 // $mpdf = new Mpdf([
 //     'format' => 'A4',
 //     'fontDir' => [__DIR__ . '/fonts'],

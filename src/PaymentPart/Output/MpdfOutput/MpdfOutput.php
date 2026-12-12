@@ -18,12 +18,13 @@ use Sprain\SwissQrBill\QrCode\QrCode;
 /**
  * Renders the payment part into an mPDF document.
  *
- * By default, the PDF core font Helvetica is used. Like with FpdfOutput and TcPdfOutput, the text is then limited to
- * the characters of Windows-1252, other characters are replaced by "?".
+ * By default, Helvetica is used as a PDF core font: it is not embedded, but provided by the PDF viewer. Like with
+ * FpdfOutput and TcPdfOutput, the text is then limited to the characters of Windows-1252, other characters are
+ * replaced by "?".
  *
- * To support all characters, pass the family name of a TrueType font which you have registered with mPDF as $font.
- * The Style Guide QR-bill only allows Helvetica, Arial, Frutiger and Liberation Sans. mPDF does not ship any of them,
- * so make sure to register one of these fonts.
+ * To support other characters, embed a font file: register a TrueType font with mPDF and pass its family name as
+ * $font. The text may then contain all characters of this font. The Style Guide QR-bill only allows Helvetica, Arial,
+ * Frutiger and Liberation Sans. mPDF does not ship any of them, so make sure to register one of these fonts.
  *
  * Limitations:
  * - SVG is not supported as QR code image format.
