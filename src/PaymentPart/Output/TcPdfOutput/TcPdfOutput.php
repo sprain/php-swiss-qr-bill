@@ -444,12 +444,12 @@ final class TcPdfOutput extends AbstractOutput
                 // length is 9 because char is multibyte. mb_str_pad is only available since PHP@8.3
                 $arrows = str_pad('', 9, self::FONT_UNICODE_CHAR_DOWN_ARROW);
 
-                $xstart = ($this->tcPdf->getPageWidth() / 2) - ($textWidth / 2);
-                $this->tcPdf->setXY($xstart - $arrowMargin, $y - $yoffset);
+                $xstart = ($this->tcPdf->getPageWidth() / 2) + $this->offsetX - ($textWidth / 2);
+                $this->tcPdf->setXY($xstart - $arrowMargin, $y + $this->offsetY - $yoffset);
                 $this->tcPdf->Cell(3, 1, $arrows, 0, 0, 'R', false);
 
-                $xstart = ($this->tcPdf->getPageWidth() / 2) + ($textWidth / 2);
-                $this->tcPdf->setXY($xstart, $y - $yoffset);
+                $xstart = ($this->tcPdf->getPageWidth() / 2) + $this->offsetX + ($textWidth / 2);
+                $this->tcPdf->setXY($xstart, $y + $this->offsetY - $yoffset);
                 $this->tcPdf->Cell(3, 1, $arrows, 0, 0, 'L', false);
             }
         }
