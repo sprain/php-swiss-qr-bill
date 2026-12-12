@@ -26,7 +26,8 @@
         "setasign/fpdf": "^1.8.2",
         "tecnickcom/tcpdf": "^6.3.2",
         "rector/rector": "^1.2",
-        "nunomaduro/mock-final-classes": "^1.2"
+        "nunomaduro/mock-final-classes": "^1.2",
+        "mpdf/mpdf": "^8.2"
     },
     "scripts": {
         "cs:fix": "vendor/bin/php-cs-fixer fix --verbose",
@@ -38,6 +39,7 @@
     "suggest": {
         "tecnickcom/tcpdf": "Needed to create pdfs with TcPdfOutput",
         "fpdf/fpdf": "Needed to create pdfs with FpdfOutput",
+        "mpdf/mpdf": "Needed to create pdfs with MpdfOutput",
         "setasign/fpdi": "Needed to create pdfs with Fpdi",
         "setasign/fpdf": "Needed to create pdfs with Fpdi"
     },
