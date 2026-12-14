@@ -2,6 +2,7 @@
 
 namespace Sprain\SwissQrBill\PaymentPart\Output\TcPdfOutput;
 
+use Composer\InstalledVersions;
 use setasign\Fpdi\Tcpdf\Fpdi;
 use Sprain\SwissQrBill\Exception\InvalidTcPdfImageFormat;
 use Sprain\SwissQrBill\PaymentPart\Output\LineStyle;
@@ -57,6 +58,10 @@ final class TcPdfOutput extends AbstractOutput
     private const CELL_PADDING_HORIZONTAL_PT = 2.835;
 
     // Line spacing
+    // TCPDF 7
+    private const TC_LIB_PDF = 'tecnickcom/tc-lib-pdf';
+    private const TC_LIB_PDF_MIN_VERSION_SVG = '8.91.0';
+
     private const LINE_SPACING_RECEIPT = 3.5;
     private const LINE_SPACING_PAYMENT_PART = 4.8;
 
@@ -68,6 +73,14 @@ final class TcPdfOutput extends AbstractOutput
         private readonly float $offsetY = 0
     ) {
         parent::__construct($qrBill, $language);
+
+        if ($this->isTcPdf6()) {
+            @trigger_error(
+                'Using TcPdfOutput with TCPDF 6 is deprecated and will no longer be supported in an upcoming major version of this library, as TCPDF 6 is no longer maintained and has security advisories without a fix. Use TCPDF 7 instead.',
+                E_USER_DEPRECATED
+            );
+        }
+
         $this->setQrCodeImageFormat($this->supportsSvg() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG);
     }
 
@@ -78,7 +91,7 @@ final class TcPdfOutput extends AbstractOutput
     {
         if (QrCode::FILE_FORMAT_SVG === $fileExtension && !$this->supportsSvg()) {
             throw new InvalidTcPdfImageFormat(
-                'SVG images are not supported with TCPDF 7, as it omits the Swiss cross embedded in the QR code. Use PNG instead. See https://github.com/tecnickcom/tc-lib-pdf/issues/342'
+                'SVG images require tecnickcom/tc-lib-pdf ' . self::TC_LIB_PDF_MIN_VERSION_SVG . ' or newer with TCPDF 7, as older versions omit the Swiss cross embedded in the QR code. Update tc-lib-pdf or use PNG instead. See https://github.com/tecnickcom/tc-lib-pdf/issues/342'
             );
         }
 
@@ -158,16 +171,33 @@ final class TcPdfOutput extends AbstractOutput
     }
 
     /**
-     * TCPDF 6 renders the SVG of the QR code completely. TCPDF 7 omits images embedded in an SVG
-     * which is passed as a string, and with it the Swiss cross in the centre of the QR code.
      * Only TCPDF 6 has getGraphicVars().
+     */
+    private function isTcPdf6(): bool
+    {
+        return method_exists($this->tcPdf, 'getGraphicVars');
+    }
+
+    /**
+     * Whether the QR code may be rendered as SVG. The SVG contains the Swiss cross as an embedded
+     * image. TCPDF 6 renders it. TCPDF 7 uses tc-lib-pdf, which leaves it out before version 8.91.0.
      *
      * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
      * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
      */
     private function supportsSvg(): bool
     {
-        return method_exists($this->tcPdf, 'getGraphicVars');
+        if ($this->isTcPdf6()) {
+            return true;
+        }
+
+        if (!class_exists(InstalledVersions::class) || !InstalledVersions::isInstalled(self::TC_LIB_PDF)) {
+            return false;
+        }
+
+        $version = InstalledVersions::getVersion(self::TC_LIB_PDF);
+
+        return null !== $version && version_compare($version, self::TC_LIB_PDF_MIN_VERSION_SVG, '>=');
     }
 
     /**

@@ -234,7 +234,7 @@ final class TcPdfOutputTest extends TestCase
         $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
 
         $this->assertSame(
-            $this->isTcPdf6() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG,
+            $this->supportsSvg() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG,
             $output->getQrCodeImageFormat()
         );
     }
@@ -242,14 +242,91 @@ final class TcPdfOutputTest extends TestCase
     /**
      * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
      */
-    public function testSvgIsNotSupportedWithTcPdf7(): void
+    public function testSvgIsNotSupportedWithTcPdf7AndOldTcLibPdf(): void
     {
-        $this->skipUnlessTcPdf7();
+        if ($this->supportsSvg()) {
+            $this->markTestSkipped('Requires TCPDF 7 with tc-lib-pdf < 8.91.0');
+        }
 
         $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
 
         $this->expectException(InvalidTcPdfImageFormat::class);
         $output->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG);
+    }
+
+    /**
+     * With SVG, the QR code is drawn as vectors and the Swiss cross is embedded as an image,
+     * which TCPDF 7 omits with tc-lib-pdf before 8.91.0. With PNG, the Swiss cross is part of
+     * the image of the QR code.
+     *
+     * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
+     */
+    #[DataProvider('qrCodeImageFormatProvider')]
+    public function testSwissCrossIsRendered(string $format): void
+    {
+        if (QrCode::FILE_FORMAT_SVG === $format && !$this->supportsSvg()) {
+            $this->markTestSkipped('Requires TCPDF 6, or TCPDF 7 with tc-lib-pdf >= 8.91.0');
+        }
+
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
+        $tcPdf = $this->instantiateTcPdf();
+        (new TcPdfOutput($qrBill, 'en', $tcPdf))->setQrCodeImageFormat($format)->getPaymentPart();
+
+        $expectedImage = QrCode::FILE_FORMAT_SVG === $format
+            ? (string) file_get_contents(__DIR__ . '/../../../../assets/swiss-cross.optimized.png')
+            : $qrBill->getQrCode()->getAsString(QrCode::FILE_FORMAT_PNG);
+        [$width, $height] = (array) getimagesizefromstring($expectedImage);
+
+        $this->assertSame([$width . 'x' . $height], $this->getImageSizes($tcPdf->Output('', 'S')));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function qrCodeImageFormatProvider(): array
+    {
+        return [
+            'svg' => [QrCode::FILE_FORMAT_SVG],
+            'png' => [QrCode::FILE_FORMAT_PNG],
+        ];
+    }
+
+    /**
+     * Returns the sizes of the images embedded in the PDF, e.g. ['166x166'].
+     *
+     * @return list<string>
+     */
+    private function getImageSizes(string $pdf): array
+    {
+        preg_match_all('~/Subtype\s*/Image.*?/Width\s+(\d+)\s*/Height\s+(\d+)~s', $pdf, $matches, PREG_SET_ORDER);
+
+        return array_map(fn (array $match): string => $match[1] . 'x' . $match[2], $matches);
+    }
+
+    public function testTcPdf6IsDeprecated(): void
+    {
+        // TCPDF 6.11 triggers its own deprecation when it is instantiated
+        $tcPdf = $this->instantiateTcPdf();
+
+        $deprecations = [];
+        set_error_handler(function (int $level, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, E_USER_DEPRECATED);
+
+        try {
+            new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $tcPdf);
+        } finally {
+            restore_error_handler();
+        }
+
+        if ($this->isTcPdf6()) {
+            $this->assertCount(1, $deprecations);
+            $this->assertStringContainsString('TCPDF 6 is deprecated', $deprecations[0]);
+        } else {
+            $this->assertSame([], $deprecations);
+        }
     }
 
     private function instantiateTcPdf(): \TCPDF
