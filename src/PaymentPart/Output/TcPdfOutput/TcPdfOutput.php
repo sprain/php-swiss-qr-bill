@@ -73,6 +73,14 @@ final class TcPdfOutput extends AbstractOutput
         private readonly float $offsetY = 0
     ) {
         parent::__construct($qrBill, $language);
+
+        if ($this->isTcPdf6()) {
+            @trigger_error(
+                'Using TcPdfOutput with TCPDF 6 is deprecated and will no longer be supported in version 6.0, as TCPDF 6 is no longer maintained and has security advisories without a fix. Use TCPDF 7 instead.',
+                E_USER_DEPRECATED
+            );
+        }
+
         $this->setQrCodeImageFormat($this->supportsSvg() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG);
     }
 
@@ -163,17 +171,23 @@ final class TcPdfOutput extends AbstractOutput
     }
 
     /**
+     * Only TCPDF 6 has getGraphicVars().
+     */
+    private function isTcPdf6(): bool
+    {
+        return method_exists($this->tcPdf, 'getGraphicVars');
+    }
+
+    /**
      * Whether the QR code may be rendered as SVG. The SVG contains the Swiss cross as an embedded
      * image. TCPDF 6 renders it. TCPDF 7 uses tc-lib-pdf, which leaves it out before version 8.91.0.
-     *
-     * Only TCPDF 6 has getGraphicVars().
      *
      * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
      * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
      */
     private function supportsSvg(): bool
     {
-        if (method_exists($this->tcPdf, 'getGraphicVars')) {
+        if ($this->isTcPdf6()) {
             return true;
         }
 

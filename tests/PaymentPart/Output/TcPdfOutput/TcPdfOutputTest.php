@@ -267,6 +267,32 @@ final class TcPdfOutputTest extends TestCase
         return array_map(fn (array $match): string => $match[1] . 'x' . $match[2], $matches);
     }
 
+    public function testTcPdf6IsDeprecated(): void
+    {
+        // TCPDF 6.11 triggers its own deprecation when it is instantiated
+        $tcPdf = $this->instantiateTcPdf();
+
+        $deprecations = [];
+        set_error_handler(function (int $level, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, E_USER_DEPRECATED);
+
+        try {
+            new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $tcPdf);
+        } finally {
+            restore_error_handler();
+        }
+
+        if ($this->isTcPdf6()) {
+            $this->assertCount(1, $deprecations);
+            $this->assertStringContainsString('TCPDF 6 is deprecated', $deprecations[0]);
+        } else {
+            $this->assertSame([], $deprecations);
+        }
+    }
+
     private function instantiateTcPdf(): \TCPDF
     {
         $tcPdf = new \TCPDF('P', 'mm', 'A4', true, 'ISO-8859-1');
