@@ -37,6 +37,7 @@ See https://github.com/sprain/php-swiss-qr-bill/issues/129
 * **What PDF libraries are supported by this library?**<br>
 The following libraries are currently actively supported:
   * [fpdf/fpdf](https://packagist.org/packages/fpdf/fpdf)
+  * [mpdf/mpdf](https://packagist.org/packages/mpdf/mpdf)
   * [tecnickcom/tcpdf](https://packagist.org/packages/tecnickcom/tcpdf)
   * [setasign/fpdi](https://packagist.org/packages/setasign/fpdi) (accepted by `FpdfOutput` and `TcPdfOutput`)
 
