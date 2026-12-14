@@ -76,7 +76,7 @@ final class TcPdfOutput extends AbstractOutput
 
         if ($this->isTcPdf6()) {
             @trigger_error(
-                'Using TcPdfOutput with TCPDF 6 is deprecated and will no longer be supported in version 6.0, as TCPDF 6 is no longer maintained and has security advisories without a fix. Use TCPDF 7 instead.',
+                'Using TcPdfOutput with TCPDF 6 is deprecated and will no longer be supported in an upcoming major version of this library, as TCPDF 6 is no longer maintained and has security advisories without a fix. Use TCPDF 7 instead.',
                 E_USER_DEPRECATED
             );
         }
