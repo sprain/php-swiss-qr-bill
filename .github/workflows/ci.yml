@@ -38,6 +38,10 @@ jobs:
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.json') }}
           restore-keys: ${{ runner.os }}-composer-
 
+      # TCPDF 6 is affected by an advisory without a fixed version, but is still tested as long as it is supported
+      - name: Allow TCPDF 6
+        run: composer config policy.advisories.ignore-id --json '["PKSA-2q83-1815-s24b"]'
+
       - name: Install dependencies
         run: composer update --${{ matrix.stability }} --prefer-dist --no-progress
 
@@ -104,6 +108,10 @@ jobs:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.json') }}
           restore-keys: ${{ runner.os }}-composer-
+
+      # TCPDF 6 is affected by an advisory without a fixed version, but is still tested as long as it is supported
+      - name: Allow TCPDF 6
+        run: composer config policy.advisories.ignore-id --json '["PKSA-2q83-1815-s24b"]'
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
