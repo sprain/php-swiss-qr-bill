@@ -342,7 +342,7 @@ final class FpdfOutput extends AbstractOutput
             $this->fpdf->SetFont(self::FONT_UNICODE, '', self::FONT_SIZE_SCISSORS);
 
             // horizontal scissors
-            $this->setXY(2 + $this->offsetX + 5, 193 + $this->offsetY + 0.2);
+            $this->setXY(2 + 5, 193 + 0.2);
             $this->fpdf->Cell(1, 0, self::FONT_UNICODE_CHAR_SCISSORS, 0, 0, 'C');
 
             // vertical scissors
@@ -359,9 +359,9 @@ final class FpdfOutput extends AbstractOutput
         if ($layout->isDisplayText()) {
             $this->fpdf->SetFont($this->getFont(), '', self::FONT_SIZE_FURTHER_INFORMATION);
             $y = 189.6;
-            $this->setY($y);
+            $this->setXY(5, $y);
             $separateText = $this->convertEncoding(Translation::get('separate', $this->language));
-            $this->fpdf->MultiCell(0, 0, $separateText, self::BORDER, self::ALIGN_CENTER);
+            $this->fpdf->MultiCell($this->fpdf->GetPageWidth() - 10, 0, $separateText, self::BORDER, self::ALIGN_CENTER);
 
             if ($layout->isDisplayTextDownArrows()) {
                 $textWidth = $this->fpdf->GetStringWidth($separateText);
@@ -371,12 +371,12 @@ final class FpdfOutput extends AbstractOutput
 
                 $arrows = str_pad('', 3, self::FONT_UNICODE_CHAR_DOWN_ARROW);
 
-                $xstart = ($this->fpdf->GetPageWidth() / 2) - ($textWidth / 2);
-                $this->fpdf->setXY($xstart - $arrowMargin, $y - $yoffset);
+                $xstart = ($this->fpdf->GetPageWidth() / 2) + $this->offsetX - ($textWidth / 2);
+                $this->fpdf->setXY($xstart - $arrowMargin, $y + $this->offsetY - $yoffset);
                 $this->fpdf->Cell(3, 1, $arrows, 0, 0, 'R', false);
 
-                $xstart = ($this->fpdf->getPageWidth() / 2) + ($textWidth / 2);
-                $this->fpdf->setXY($xstart, $y - $yoffset);
+                $xstart = ($this->fpdf->GetPageWidth() / 2) + $this->offsetX + ($textWidth / 2);
+                $this->fpdf->setXY($xstart, $y + $this->offsetY - $yoffset);
                 $this->fpdf->Cell(3, 1, $arrows, 0, 0, 'L', false);
             }
         }
