@@ -22,6 +22,16 @@ trait TraitTcPdfVersion
         }
     }
 
+    /**
+     * Whether TcPdfOutput may render the QR code as SVG: always with TCPDF 6, and with TCPDF 7
+     * only if tc-lib-pdf is 8.91.0 or newer, as older versions omit the Swiss cross in the SVG.
+     */
+    private function supportsSvg(): bool
+    {
+        return $this->isTcPdf6()
+            || version_compare((string) \Composer\InstalledVersions::getVersion('tecnickcom/tc-lib-pdf'), '8.91.0', '>=');
+    }
+
     private function isTcPdf6(): bool
     {
         return method_exists(\TCPDF::class, 'getGraphicVars');

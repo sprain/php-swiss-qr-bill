@@ -198,7 +198,7 @@ final class TcPdfOutputTest extends TestCase
         $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
 
         $this->assertSame(
-            $this->isTcPdf6() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG,
+            $this->supportsSvg() ? QrCode::FILE_FORMAT_SVG : QrCode::FILE_FORMAT_PNG,
             $output->getQrCodeImageFormat()
         );
     }
@@ -206,14 +206,35 @@ final class TcPdfOutputTest extends TestCase
     /**
      * @see https://github.com/sprain/php-swiss-qr-bill/issues/311
      */
-    public function testSvgIsNotSupportedWithTcPdf7(): void
+    public function testSvgIsNotSupportedWithTcPdf7AndOldTcLibPdf(): void
     {
-        $this->skipUnlessTcPdf7();
+        if ($this->supportsSvg()) {
+            $this->markTestSkipped('Requires TCPDF 7 with tc-lib-pdf < 8.91.0');
+        }
 
         $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $this->instantiateTcPdf());
 
         $this->expectException(InvalidTcPdfImageFormat::class);
         $output->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG);
+    }
+
+    /**
+     * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
+     */
+    public function testSvgIsSupportedWithTcPdf7AndRecentTcLibPdf(): void
+    {
+        $this->skipUnlessTcPdf7();
+        if (!$this->supportsSvg()) {
+            $this->markTestSkipped('Requires tc-lib-pdf >= 8.91.0');
+        }
+
+        $tcPdf = $this->instantiateTcPdf();
+        $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $tcPdf);
+        $output->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG)->getPaymentPart();
+
+        // The QR code itself is drawn as vectors, so the only image is the embedded Swiss cross
+        $this->assertSame(QrCode::FILE_FORMAT_SVG, $output->getQrCodeImageFormat());
+        $this->assertStringContainsString('/Subtype /Image', $tcPdf->Output('', 'S'));
     }
 
     private function instantiateTcPdf(): \TCPDF
