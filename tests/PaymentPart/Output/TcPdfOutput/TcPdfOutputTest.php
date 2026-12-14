@@ -219,22 +219,52 @@ final class TcPdfOutputTest extends TestCase
     }
 
     /**
+     * With SVG, the QR code is drawn as vectors and the Swiss cross is embedded as an image,
+     * which TCPDF 7 omits with tc-lib-pdf before 8.91.0. With PNG, the Swiss cross is part of
+     * the image of the QR code.
+     *
      * @see https://github.com/tecnickcom/tc-lib-pdf/issues/342
      */
-    public function testSvgIsSupportedWithTcPdf7AndRecentTcLibPdf(): void
+    #[DataProvider('qrCodeImageFormatProvider')]
+    public function testSwissCrossIsRendered(string $format): void
     {
-        $this->skipUnlessTcPdf7();
-        if (!$this->supportsSvg()) {
-            $this->markTestSkipped('Requires tc-lib-pdf >= 8.91.0');
+        if (QrCode::FILE_FORMAT_SVG === $format && !$this->supportsSvg()) {
+            $this->markTestSkipped('Requires TCPDF 6, or TCPDF 7 with tc-lib-pdf >= 8.91.0');
         }
 
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
         $tcPdf = $this->instantiateTcPdf();
-        $output = new TcPdfOutput((new QrBillTestDataRepository())->getQrBillFullSet(), 'en', $tcPdf);
-        $output->setQrCodeImageFormat(QrCode::FILE_FORMAT_SVG)->getPaymentPart();
+        (new TcPdfOutput($qrBill, 'en', $tcPdf))->setQrCodeImageFormat($format)->getPaymentPart();
 
-        // The QR code itself is drawn as vectors, so the only image is the embedded Swiss cross
-        $this->assertSame(QrCode::FILE_FORMAT_SVG, $output->getQrCodeImageFormat());
-        $this->assertStringContainsString('/Subtype /Image', $tcPdf->Output('', 'S'));
+        $expectedImage = QrCode::FILE_FORMAT_SVG === $format
+            ? (string) file_get_contents(__DIR__ . '/../../../../assets/swiss-cross.optimized.png')
+            : $qrBill->getQrCode()->getAsString(QrCode::FILE_FORMAT_PNG);
+        [$width, $height] = (array) getimagesizefromstring($expectedImage);
+
+        $this->assertSame([$width . 'x' . $height], $this->getImageSizes($tcPdf->Output('', 'S')));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function qrCodeImageFormatProvider(): array
+    {
+        return [
+            'svg' => [QrCode::FILE_FORMAT_SVG],
+            'png' => [QrCode::FILE_FORMAT_PNG],
+        ];
+    }
+
+    /**
+     * Returns the sizes of the images embedded in the PDF, e.g. ['166x166'].
+     *
+     * @return list<string>
+     */
+    private function getImageSizes(string $pdf): array
+    {
+        preg_match_all('~/Subtype\s*/Image.*?/Width\s+(\d+)\s*/Height\s+(\d+)~s', $pdf, $matches, PREG_SET_ORDER);
+
+        return array_map(fn (array $match): string => $match[1] . 'x' . $match[2], $matches);
     }
 
     private function instantiateTcPdf(): \TCPDF

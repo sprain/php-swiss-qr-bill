@@ -15,13 +15,6 @@ trait TraitTcPdfVersion
         }
     }
 
-    private function skipUnlessTcPdf7(): void
-    {
-        if ($this->isTcPdf6()) {
-            $this->markTestSkipped('Requires TCPDF 7');
-        }
-    }
-
     /**
      * Whether TcPdfOutput may render the QR code as SVG: always with TCPDF 6, and with TCPDF 7
      * only if tc-lib-pdf is 8.91.0 or newer, as older versions omit the Swiss cross in the SVG.

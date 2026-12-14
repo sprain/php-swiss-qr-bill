@@ -49,7 +49,12 @@ jobs:
 
   run_tests_tcpdf_7:
     runs-on: ubuntu-latest
-    name: PHP Tests 8.5 - TCPDF 7
+    name: PHP Tests 8.5 - TCPDF 7 - tc-lib-pdf ${{ matrix.tc-lib-pdf }}
+
+    strategy:
+      matrix:
+        # tc-lib-pdf renders the Swiss cross in the SVG of the QR code from 8.91.0, and the QR code is rendered as PNG before
+        tc-lib-pdf: ['<8.91', '^8.91']
 
     steps:
       - name: Checkout code
@@ -64,7 +69,7 @@ jobs:
           coverage: none
 
       - name: Install dependencies
-        run: composer require --dev "tecnickcom/tcpdf:^7.0" --update-with-all-dependencies --prefer-dist --no-progress
+        run: composer require --dev "tecnickcom/tcpdf:^7.0" "tecnickcom/tc-lib-pdf:${{ matrix.tc-lib-pdf }}" --update-with-all-dependencies --prefer-dist --no-progress
 
       # TCPDF 7 ships without font definitions
       - name: Build fonts
