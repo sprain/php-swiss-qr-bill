@@ -7,6 +7,8 @@ use Fpdf\Fpdf;
 use Sprain\Tests\SwissQrBill\QrBillTestDataRepository;
 use Fpdf\Traits\MemoryImageSupport\MemImageTrait;
 use PHPUnit\Framework\TestCase;
+use Sprain\SwissQrBill\DataGroup\Element\AdditionalInformation;
+use Sprain\SwissQrBill\DataGroup\Element\StructuredAddress;
 use Sprain\SwissQrBill\Exception\InvalidFpdfImageFormat;
 use Sprain\SwissQrBill\PaymentPart\Output\FpdfOutput\FpdfOutput;
 use Sprain\SwissQrBill\PaymentPart\Output\FpdfOutput\UnsupportedEnvironmentException;
@@ -249,6 +251,25 @@ final class FpdfOutputTest extends TestCase
 
         $this->assertSame($expectedContent, $content);
         $this->assertSame($stateBefore, $this->getFpdfState($fpdf));
+    }
+
+    public function testTextIsPrintedUnchanged(): void
+    {
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
+        $qrBill->setCreditor(StructuredAddress::createWithStreet('Kontext.ch AG', 'Rue examplaire', '22a', '1000', 'Lausanne', 'CH'));
+        $qrBill->setAdditionalInformation(AdditionalInformation::create('Siehe Vertragstext.'));
+
+        $fpdf = $this->instantiateFpdf();
+        $fpdf->AddPage();
+        $content = $this->getAddedPageContent($fpdf, new FpdfOutput($qrBill, 'en', $fpdf), new DisplayOptions());
+
+        // The creditor is part of the receipt and the payment part
+        $this->assertSame(2, substr_count($content, '(Kontext.ch AG)'));
+        $this->assertSame(1, substr_count($content, '(Siehe Vertragstext.)'));
+
+        // Titles are still translated
+        $this->assertSame(1, substr_count($content, '(Additional information)'));
+        $this->assertSame(2, substr_count($content, '(Reference)'));
     }
 
     /**

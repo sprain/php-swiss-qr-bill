@@ -528,7 +528,7 @@ final class TcPdfOutput extends AbstractOutput
         );
 
         $this->printMultiCell(
-            str_replace('text.', '', $element->getText()),
+            $element->getText(),
             $isReceiptPart ? 54 : 0,
             self::ALIGN_BELOW
         );

@@ -4,6 +4,8 @@ namespace Sprain\Tests\SwissQrBill\PaymentPart\Output\TcPdfOutput;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Sprain\SwissQrBill\DataGroup\Element\AdditionalInformation;
+use Sprain\SwissQrBill\DataGroup\Element\StructuredAddress;
 use Sprain\SwissQrBill\Exception\InvalidTcPdfImageFormat;
 use Sprain\Tests\SwissQrBill\QrBillTestDataRepository;
 use Sprain\SwissQrBill\PaymentPart\Output\DisplayOptions;
@@ -337,6 +339,26 @@ final class TcPdfOutputTest extends TestCase
         $tcPdf->AddPage();
 
         return $tcPdf;
+    }
+
+    public function testTextIsPrintedUnchanged(): void
+    {
+        $this->skipUnlessTcPdf6();
+
+        $qrBill = (new QrBillTestDataRepository())->getQrBillFullSet();
+        $qrBill->setCreditor(StructuredAddress::createWithStreet('Kontext.ch AG', 'Rue examplaire', '22a', '1000', 'Lausanne', 'CH'));
+        $qrBill->setAdditionalInformation(AdditionalInformation::create('Siehe Vertragstext.'));
+
+        $tcPdf = $this->instantiateTcPdf();
+        $content = $this->getAddedPageContent($tcPdf, new TcPdfOutput($qrBill, 'en', $tcPdf), new DisplayOptions());
+
+        // The creditor is part of the receipt and the payment part
+        $this->assertSame(2, substr_count($content, '(Kontext.ch AG)'));
+        $this->assertSame(1, substr_count($content, '(Siehe Vertragstext.)'));
+
+        // Titles are still translated
+        $this->assertSame(1, substr_count($content, '(Additional information)'));
+        $this->assertSame(2, substr_count($content, '(Reference)'));
     }
 
     /**
