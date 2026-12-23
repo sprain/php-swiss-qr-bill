@@ -4,6 +4,7 @@ namespace Sprain\Tests\SwissQrBill;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Sprain\SwissQrBill\DataGroup\Element\AdditionalInformation;
 use Sprain\SwissQrBill\DataGroup\Element\AlternativeScheme;
 use Sprain\SwissQrBill\Exception\InvalidQrBillDataException;
 use Sprain\SwissQrBill\QrBill;
@@ -282,5 +283,21 @@ final class QrBillTest extends TestCase
 
         $qrBill = QrBill::create();
         $qrBill->getQrCode();
+    }
+
+    public function testAdditionalInformationIsValidated(): void
+    {
+        $qrBill = (new QrBillTestDataRepository())->createQrBill([
+            'header',
+            'creditorInformationQrIban',
+            'creditor',
+            'paymentAmountInformation',
+            'paymentReferenceQr',
+        ]);
+        $this->assertTrue($qrBill->isValid());
+
+        $qrBill->setAdditionalInformation(AdditionalInformation::create(str_repeat('a', 141)));
+
+        $this->assertFalse($qrBill->isValid());
     }
 }

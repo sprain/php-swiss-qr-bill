@@ -6,6 +6,7 @@ use Sprain\SwissQrBill\DataGroup\QrCodeableInterface;
 use Sprain\SwissQrBill\Validator\SelfValidatableInterface;
 use Sprain\SwissQrBill\Validator\SelfValidatableTrait;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 final class AdditionalInformation implements QrCodeableInterface, SelfValidatableInterface
@@ -13,6 +14,11 @@ final class AdditionalInformation implements QrCodeableInterface, SelfValidatabl
     use SelfValidatableTrait;
 
     public const TRAILER_EPD = 'EPD';
+
+    /**
+     * Applies to the message and the bill information combined.
+     */
+    private const MAX_LENGTH = 140;
 
     private function __construct(
         /**
@@ -73,14 +79,36 @@ final class AdditionalInformation implements QrCodeableInterface, SelfValidatabl
     {
         $metadata->addPropertyConstraints('message', [
             new Assert\Length(
-                max: 140
+                max: self::MAX_LENGTH
             )
         ]);
 
         $metadata->addPropertyConstraints('billInformation', [
             new Assert\Length(
-                max: 140
+                max: self::MAX_LENGTH
             )
         ]);
+
+        $metadata->addConstraint(
+            new Assert\Callback('validateCombinedLength')
+        );
+    }
+
+    public function validateCombinedLength(ExecutionContextInterface $context): void
+    {
+        $messageLength = mb_strlen((string) $this->message);
+        $billInformationLength = mb_strlen((string) $this->billInformation);
+
+        // A single value which is too long is already reported by its own constraint
+        if ($messageLength > self::MAX_LENGTH || $billInformationLength > self::MAX_LENGTH) {
+            return;
+        }
+
+        if ($messageLength + $billInformationLength > self::MAX_LENGTH) {
+            $context
+                ->buildViolation('The message and the bill information must not exceed {{ limit }} characters combined.')
+                ->setParameter('{{ limit }}', (string) self::MAX_LENGTH)
+                ->addViolation();
+        }
     }
 }
