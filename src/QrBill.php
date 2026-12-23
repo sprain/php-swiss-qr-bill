@@ -283,6 +283,10 @@ final class QrBill implements SelfValidatableInterface
             new Assert\Valid()
         ]);
 
+        $metadata->addPropertyConstraints('additionalInformation', [
+            new Assert\Valid()
+        ]);
+
         $metadata->addPropertyConstraints('alternativeSchemes', [
             new Assert\Count(
                 max: 2

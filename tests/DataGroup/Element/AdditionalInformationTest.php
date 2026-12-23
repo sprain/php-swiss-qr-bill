@@ -44,6 +44,24 @@ final class AdditionalInformationTest extends TestCase
         ];
     }
 
+    #[DataProvider('combinedLengthProvider')]
+    public function testCombinedLength(int $numberOfValidations, ?string $message, ?string $billInformation): void
+    {
+        $additionalInformation = AdditionalInformation::create($message, $billInformation);
+
+        $this->assertSame($numberOfValidations, $additionalInformation->getViolations()->count());
+    }
+
+    public static function combinedLengthProvider(): array
+    {
+        return [
+            [0, str_repeat('a', 70), str_repeat('b', 70)],
+            [1, str_repeat('a', 70), str_repeat('b', 71)], // too long combined
+            [0, str_repeat('ä', 70), str_repeat('ü', 70)], // characters, not bytes
+            [1, str_repeat('a', 141), str_repeat('b', 10)], // only reported once
+        ];
+    }
+
     public function testFormattedString(): void
     {
         $additionalInformation = AdditionalInformation::create('message');
