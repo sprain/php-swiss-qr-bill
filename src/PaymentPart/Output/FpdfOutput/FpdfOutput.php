@@ -420,7 +420,7 @@ final class FpdfOutput extends AbstractOutput
         $this->fpdf->MultiCell(
             $isReceiptPart ? 54 : 0,
             $isReceiptPart ? 3.3 : 4,
-            str_replace('text.', '', $this->convertEncoding($element->getText())),
+            $this->convertEncoding($element->getText()),
             self::BORDER,
             self::ALIGN_LEFT
         );
